@@ -303,7 +303,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final response = await http.post(
         Uri.parse('$kServerUrl/api/auth/login'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'email': email, 'password': password}),
+        body: jsonEncode({'email': email, 'mot_de_passe': password}),
       ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -760,14 +760,16 @@ class _ModeleScreenState extends State<ModeleScreen> {
   Future<void> _loadModelesBDD() async {
     if (_codeInfrastructure == null) return;
     try {
-      final response = await http.get(Uri.parse('$kServerUrl/api/modeles/filtres?code_infrastructure=$_codeInfrastructure'));
+      final response = await http.get(Uri.parse(
+  '$kServerUrl/api/infrastructures/$_codeInfrastructure'
+));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         setState(() {
-          _allModeles = data;
-          _filteredModeles = data;
-          _isLoading = false;
-        });
+  _allModeles = [data];       
+  _filteredModeles = [data];  
+  _isLoading = false;
+});
       } else {
         setState(() {
           _errorMsg = "Erreur de chargement (${response.statusCode})";
@@ -823,7 +825,7 @@ class _ModeleScreenState extends State<ModeleScreen> {
                                 itemCount: _filteredModeles.length,
                                 separatorBuilder: (_, __) => const SizedBox(height: 8),
                                 itemBuilder: (ctx, i) => _ListCard(
-                                  title: _filteredModeles[i]['nom_modele'] as String,
+                                  title: _filteredModeles[i]['modele'] as String,
                                   sub: "N° Série: ${_filteredModeles[i]['numero_serie'] ?? 'Inconnu'}",
                                   onTap: () => Navigator.pushNamed(
                                     ctx, 
