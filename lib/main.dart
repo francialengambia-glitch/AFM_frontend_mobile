@@ -55,8 +55,17 @@ class AssetFixApp extends StatelessWidget {
           '/nom': (_) => const NomEquipScreen(),
           '/modele': (_) => const ModeleScreen(),
           '/symptomes': (_) => const SymptomsScreen(),
-          '/solutions': (_) => const SolutionsScreen(),
-          '/solution-detail': (_) => const DetailSolScreen(),
+         '/solutions': (ctx) {
+  final args = ModalRoute.of(ctx)!.settings.arguments as Map<String, dynamic>;
+  return SolutionsScreen(
+    idSymptome: args['idSymptome'] as int,
+    libelleSymptome: args['libelle'] as String,
+  );
+},
+          '/solution-detail': (ctx) {
+  final args = ModalRoute.of(ctx)!.settings.arguments as Map<String, dynamic>;
+  return DetailSolScreen(solution: args);
+},
           '/gemini': (_) => const GeminiScreen(),
           '/creer-ticket': (_) => const CreerTicketScreen(),
           '/confirmation': (_) => const ConfirmationScreen(),
@@ -857,15 +866,8 @@ class SymptomsScreen extends StatefulWidget {
 }
 
 class _SymptomsScreenState extends State<SymptomsScreen> {
-  final List<Map<String, dynamic>> _syms = [
-    {'l': 'Bruit anormal', 'v': false},
-    {'l': "Ne s'allume pas", 'v': false},
-    {'l': 'Performance réduite', 'v': false},
-    {'l': 'Surchauffe', 'v': false},
-    {'l': "Code d'erreur affiché", 'v': false},
-    {'l': 'Fuite', 'v': false},
-    {'l': 'Vibration excessive', 'v': false},
-  ];
+  List<Map<String, dynamic>> _syms = [];
+
 
   String? _codeInfrastructure;
   String _equipementName = "";
@@ -880,8 +882,24 @@ class _SymptomsScreenState extends State<SymptomsScreen> {
       _equipementName = args['nom_equipement'] as String? ?? "";
       _modeleName = args['nom_modele'] as String? ?? "";
     }
+  _loadSymptomes();
   }
-
+Future<void> _loadSymptomes() async {
+  try {
+    final response = await http.get(Uri.parse('$kServerUrl/api/symptomes'));
+    if (response.statusCode == 200) {
+      final List data = jsonDecode(response.body);
+      setState(() {
+        _syms = data.map((s) => {
+          'l': s['libelle'] as String,
+          'v': false,
+          'id': s['id_symptome']
+        }).toList();
+      });
+    }
+  } catch (e) {
+  }
+}
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Symptômes')),
@@ -911,7 +929,17 @@ class _SymptomsScreenState extends State<SymptomsScreen> {
                   AppButton(
                     label: 'Continuer',
                     radius: 30,
-                    onPressed: () => Navigator.pushNamed(context, '/solutions'),
+                   onPressed: () {
+  final selectionne = _syms.firstWhere(
+    (s) => s['v'] == true,
+    orElse: () => <String, dynamic>{},
+  );
+  if (selectionne.isEmpty) return;
+  Navigator.pushNamed(context, '/solutions', arguments: {
+    'idSymptome': selectionne['id'],
+    'libelle': selectionne['l'] as String,
+  });
+},
                   ),
                   const SizedBox(height: 10),
                   AppButton(
@@ -937,58 +965,58 @@ class _SymptomsScreenState extends State<SymptomsScreen> {
       );
 }
 
-//  ═══════════════════════════════════════════════
-//  ÉCRAN 6 — SOLUTIONS PROPOSÉES
-//  ═══════════════════════════════════════════════
-class SolutionsScreen extends StatelessWidget {
-  const SolutionsScreen({super.key});
+// ÉCRAN 6 — SOLUTIONS PROPOSÉES (DYNAMIQUE)
+class SolutionsScreen extends StatefulWidget {
+  final int idSymptome;
+  final String libelleSymptome;
+  const SolutionsScreen({super.key, required this.idSymptome, required this.libelleSymptome});
 
-  static const List<Map<String, dynamic>> _solutions = [
-    {
-      'si': "Ne s'allume pas",
-      'solution': "Vider l'électricité statique",
-      'alors': [
-        "Vérifier l'alimentation électrique et les fusibles",
-        "Effectuer un redémarrage forcé (maintenir bouton power 10s)",
-        "Vider l'électricité statique (débrancher batterie 30s)",
-        "Vérifier les connexions du câble d'alimentation",
-      ],
-    },
-    {
-      'si': 'Surchauffe',
-      'solution': 'Nettoyer les grilles de ventilation',
-      'alors': [
-        'Nettoyer les grilles de ventilation avec air comprimé',
-        'Vérifier le ventilateur interne',
-        'Appliquer une nouvelle pâte thermique',
-        'Réduire la charge de travail',
-      ],
-    },
-    {
-      'si': 'Bruit anormal',
-      'solution': 'Identifier la source du bruit',
-      'alors': [
-        'Identifier la source du bruit (ventilateur, disque dur)',
-        'Vérifier les vis de fixation',
-        'Lubrifier les pièces mécaniques',
-        'Remplacer le composant défectueux si nécessaire',
-      ],
-    },
-  ];
+  @override
+  State<SolutionsScreen> createState() => _SolutionsScreenState();
+}
+
+class _SolutionsScreenState extends State<SolutionsScreen> {
+  List<Map<String, dynamic>> _solutions = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerSolutions();
+  }
+
+  Future<void> _chargerSolutions() async {
+    try {
+      final url = Uri.parse('$kServerUrl/api/solutions-par-symptome/${widget.idSymptome}');
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final List data = jsonDecode(response.body);
+        setState(() {
+          _solutions = data.map((e) => Map<String, dynamic>.from(e)).toList();
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Solutions proposées')),
-        body: ListView.builder(
-          padding: const EdgeInsets.all(14),
-          itemCount: _solutions.length,
-          itemBuilder: (ctx, i) => _SolutionCard(
-            data: _solutions[i],
-            onTap: () => Navigator.pushNamed(ctx, '/solution-detail', arguments: _solutions[i]['solution'] as String),
+    appBar: AppBar(title: Text('Solutions — ${widget.libelleSymptome}')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _solutions.isEmpty
+        ? const Center(child: Text('Aucune solution enregistrée pour ce symptôme.'))
+        : ListView.builder(
+            padding: const EdgeInsets.all(14),
+            itemCount: _solutions.length,
+           itemBuilder: (ctx, i) => _SolutionCard(
+  data: _solutions[i],
+  onTap: () => Navigator.pushNamed(ctx, '/solution-detail', arguments: _solutions[i]),
+),
           ),
-        ),
-        bottomNavigationBar: const AppBottomNav(currentIndex: 1),
-      );
+  );
 }
 
 class _SolutionCard extends StatelessWidget {
@@ -1041,19 +1069,18 @@ class _SolutionCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Symptômes = ${data['si']}', style: const TextStyle(color: kPrimary, fontSize: 13)),
-                          const SizedBox(height: 10),
-                          ...(data['alors'] as List<String>).map((a) => Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text('• ', style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold)),
-                                    Expanded(child: Text(a, style: const TextStyle(color: kPrimary, fontSize: 12))),
-                                  ],
-                                ),
-                              )),
-                        ],
+                          Text(
+  data['titre_solution'] ?? 'Solution',
+  style: const TextStyle(color: kPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+),
+const SizedBox(height: 10),
+Text(
+  data['action_alors'] ?? '',
+  style: const TextStyle(color: kPrimary, fontSize: 12),
+  maxLines: 2,
+  overflow: TextOverflow.ellipsis,
+),
+                        ]
                       ),
                     ),
                   ],
@@ -1065,74 +1092,43 @@ class _SolutionCard extends StatelessWidget {
       );
 }
 
-//  ═══════════════════════════════════════════════
-//  ÉCRAN 7 — DÉTAIL DE LA SOLUTION
-//  ═══════════════════════════════════════════════
+// ÉCRAN 7 — DÉTAIL DE LA SOLUTION (DYNAMIQUE)
 class DetailSolScreen extends StatelessWidget {
-  const DetailSolScreen({super.key});
-
-  static const Map<String, List<String>> _details = {
-    "Vider l'électricité statique": [
-      "Débranchez toute source d'énergie (batterie et chargeur)",
-      "Maintenez le bouton d'allumage enfoncé pendant 60 secondes pour vider le condensateur",
-      "Attendez 2 minutes avant de rebrancher",
-      "Rebranchez uniquement le câble secteur (sans batterie) et tentez de démarrer",
-      "Si l'appareil démarre, éteignez-le et rebranchez la batterie",
-    ],
-    'Nettoyer les grilles de ventilation': [
-      "Éteignez complètement l'appareil",
-      "Utilisez une bombe à air comprimé à 20 cm des grilles",
-      "Soufflez par intervalles de 3 secondes",
-      "Nettoyez l'extérieur avec un chiffon antistatique",
-      "Vérifiez que toutes les grilles sont dégagées avant de rallumer",
-    ],
-    'Identifier la source du bruit': [
-      "Allumez l'appareil et écoutez attentivement",
-      "Approchez doucement votre main du ventilateur sans toucher",
-      "Vérifiez si le bruit vient du disque dur (cliquetis = remplacement urgent)",
-      "Vérifiez les vis de fixation du boîtier",
-      "Testez en retirant temporairement les composants non essentiels",
-    ],
-  };
+  final Map<String, dynamic> solution;
+  const DetailSolScreen({super.key, required this.solution});
 
   @override
   Widget build(BuildContext context) {
-    final solution = ModalRoute.of(context)!.settings.arguments as String;
-    final etapes = _details[solution] ?? ["Aucun détail disponible pour cette solution."];
+    final titre = solution['titre_solution'] ?? 'Solution';
+    final detail = solution['etapes_detail'] ?? 'Aucun détail disponible.';
+    final etapes = detail.toString().split('\n')
+  .where((e) => e.trim().isNotEmpty)
+  .map((e) => e.replaceFirst(RegExp(r'^\d+\.\s*'), ''))
+  .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Détail de la solution')),
-      body: Padding(
+      appBar: AppBar(title: Text(titre)),
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
-              decoration: BoxDecoration(
-                color: kBlanc,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: kAccent.withOpacity(0.5)),
-                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
-              ),
-              child: Text(
-                solution,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 14),
-              ),
+        children: [
+          Text(titre, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 16),
+          ...etapes.asMap().entries.map((entry) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(radius: 12, child: Text('${entry.key + 1}')),
+                const SizedBox(width: 10),
+                Expanded(child: Text(entry.value.trim())),
+              ],
             ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: ListView(
-                children: etapes.map((e) => _Bullet(e)).toList(),
-              ),
-            ),
-          ],
-        ),
+          )),
+        ],
       ),
-      bottomNavigationBar: const AppBottomNav(currentIndex: 1),
     );
   }
 }
+
 
 //  ═══════════════════════════════════════════════
 //  ÉCRAN 8 — ASSISTANT GEMINI
