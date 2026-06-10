@@ -1560,6 +1560,14 @@ class DetailTicketScreen extends StatelessWidget {
     final codeName = ticket['nom_equipement'] ?? '';
     final etat = ticket['etat'] ?? 'Ouvert';
     final priorite = ticket['priorite'] ?? 'Non définie';
+    final technicien = ticket['technicien_assigne'] ?? 'Non assigné';
+final technicienNom = ticket['technicien_nom'] ?? technicien;
+final dateCreation = ticket['date_creation'] != null 
+    ? DateTime.parse(ticket['date_creation']).toLocal().toString().substring(0, 16)
+    : 'N/A';
+final dateResolution = ticket['date_resolution'] != null 
+    ? DateTime.parse(ticket['date_resolution']).toLocal().toString().substring(0, 16)
+    : null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Détail du Ticket')),
@@ -1573,11 +1581,23 @@ class DetailTicketScreen extends StatelessWidget {
             Text('Équipement : $codeName ($codeInfra)', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: kAccent)),
             Text('Statut : $etat | Criticité : $priorite', style: const TextStyle(fontSize: 12, color: Colors.grey)),
             const Divider(height: 24),
+            const SizedBox(height: 6),
+Text('Technicien : $technicienNom', 
+    style: const TextStyle(fontSize: 12, color: Color(0xFF0066cc), fontWeight: FontWeight.w600)),
+const SizedBox(height: 6),
+Text('Envoyé le : $dateCreation', 
+    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+if (dateResolution != null) ...[
+    const SizedBox(height: 6),
+    Text('Résolu le : $dateResolution', 
+        style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600)),
+],
             const Text('Description de la panne :', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: kPrimary)),
             const SizedBox(height: 6),
             Text(description, style: const TextStyle(fontSize: 14, height: 1.4)),
             const Spacer(),
-            AppButton(
+           if (etat != 'Résolu' && etat != 'Terminé')
+AppButton(
               label: 'Modifier le ticket', 
               onPressed: () async {
                 final refresh = await Navigator.pushNamed(context, '/modifier', arguments: ticket);
