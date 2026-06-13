@@ -1146,31 +1146,46 @@ class _GeminiScreenState extends State<GeminiScreen> {
   final List<Map<String, String>> _msgs = [];
   bool _loading = false;
 
-  static const _reps = [
-    "Sur la base des symptômes décrits, vérifiez d'abord l'alimentation électrique et effectuez un redémarrage forcé.",
-    "Ce type de problème est souvent lié à la surchauffe. Nettoyez les ventilateurs et vérifiez la pâte thermique.",
-    "Je recommande un diagnostic complet du circuit d'alimentation. Consultez un technicien si le problème persiste.",
-    "Vérifiez les connexions internes et l'état du câble d'alimentation. Un remplacement peut être nécessaire.",
-  ];
-
   Future<void> _send() async {
     final t = _ctrl.text.trim();
     if (t.isEmpty) return;
-
     setState(() {
-      _msgs.add({'r': 'user', 't': t});
-      _ctrl.clear();
-      _loading = true;
+        _msgs.add({'r': 'user', 't': t});
+        _ctrl.clear();
+        _loading = true;
     });
     _scrollBas();
-    await Future.delayed(const Duration(seconds: 1));
 
+    try {
+    final response = await http.post(
+        Uri.parse('http://localhost:3000/api/gemini'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+            'question': t }),
+    );
+
+    if (response.statusCode == 200) {
+       final data = jsonDecode(response.body);
+final reply = data['reponse'] ?? data['error'] ?? 'Erreur inconnue';
+        setState(() {
+            _msgs.add({'r': 'gem', 't': reply});
+            _loading = false;
+        });
+    } else {
+        setState(() {
+            _msgs.add({'r': 'gem', 't': 'Erreur ${response.statusCode}. Réessayez.'});
+            _loading = false;
+        });
+    }
+} catch (e) {
     setState(() {
-      _msgs.add({'r': 'gem', 't': _reps[_msgs.length % _reps.length]});
-      _loading = false;
+        _msgs.add({'r': 'gem', 't': 'Connexion impossible : $e'});
+        _loading = false;
     });
+
+    }
     _scrollBas();
-  }
+}
 
   void _scrollBas() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) {
